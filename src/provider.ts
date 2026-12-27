@@ -9,9 +9,20 @@ import {
 	streamChatCompletion,
 } from './client';
 
-export const DEFAULT_BASE_URL = 'https://ai.furry.vg/v1';
+export const DEFAULT_BASE_URL = 'https://api.s3.ink/v1';
 const SECRET_API_KEY = 's3ai.apiKey';
+const PREF_BASE_URL = 's3ai.baseUrl';
 const MODELS_CACHE_TTL = 5 * 60 * 1000;
+
+/** 官方公布的接口节点（可通过「S3AI: 切换接口节点」切换） */
+const ENDPOINTS: { url: string; label: string; detail: string }[] = [
+	{ url: 'https://api.s3.ink/v1', label: '全球 CDN（推荐）', detail: '下游推荐节点 https://api.s3.ink/v1' },
+	{ url: 'https://hk.s3.ink/v1', label: '香港 CDN', detail: 'https://hk.s3.ink/v1' },
+	{ url: 'https://us.s3.ink/v1', label: '美国 CDN', detail: 'https://us.s3.ink/v1' },
+	{ url: 'https://cn.s3.ink/v1', label: '阿里云北京 CDN', detail: 'https://cn.s3.ink/v1（限 200 并发）' },
+	{ url: 'https://gs.mfawa.top/v1', label: '阿里云内地 CDN', detail: 'https://gs.mfawa.top/v1（WorkBuddy 可用）' },
+	{ url: 'https://ai.furry.vg/v1', label: '主站（ai.furry.vg）', detail: 'https://ai.furry.vg/v1（注意：主站被 WorkBuddy 拉黑）' },
+];
 
 const DEFAULT_MAX_INPUT = 32768;
 const MAX_INPUT_LIMIT = 114688; // 128k - 16k
@@ -84,6 +95,11 @@ export class S3AIProvider implements vscode.LanguageModelChatProvider, vscode.Di
 
 	// ---------------- 配置解析 ----------------
 
+	private preferredBaseUrl(): string | undefined {
+		const stored = this.context.globalState.get<string>(PREF_BASE_URL);
+		return stored && stored.trim() ? stored.trim() : undefined;
+	}
+
 	private async resolveConfig(options?: any): Promise<ResolvedConfig> {
 		const cfg: Record<string, unknown> = (options?.configuration ?? {}) as Record<string, unknown>;
 		const cfgKey = typeof cfg.apiKey === 'string' && cfg.apiKey.trim() ? cfg.apiKey.trim() : undefined;
@@ -93,7 +109,7 @@ export class S3AIProvider implements vscode.LanguageModelChatProvider, vscode.Di
 			const stored = await this.context.secrets.get(SECRET_API_KEY);
 			apiKey = stored && stored.trim() ? stored.trim() : undefined;
 		}
-		const baseUrl = cfgBase ?? DEFAULT_BASE_URL;
+		const baseUrl = this.preferredBaseUrl() ?? cfgBase ?? DEFAULT_BASE_URL;
 		this._lastConfig = { apiKey, baseUrl };
 		return this._lastConfig;
 	}
@@ -105,9 +121,41 @@ export class S3AIProvider implements vscode.LanguageModelChatProvider, vscode.Di
 		const stored = await this.context.secrets.get(SECRET_API_KEY);
 		this._lastConfig = {
 			apiKey: stored && stored.trim() ? stored.trim() : undefined,
-			baseUrl: this._lastConfig?.baseUrl ?? DEFAULT_BASE_URL,
+			baseUrl: this.preferredBaseUrl() ?? this._lastConfig?.baseUrl ?? DEFAULT_BASE_URL,
 		};
 		return this._lastConfig;
+	}
+
+	async switchEndpoint(): Promise<void> {
+		const { baseUrl } = await this.resolveConfig();
+		const items: (vscode.QuickPickItem & { url?: string })[] = ENDPOINTS.map((e) => ({
+			label: `${e.url === baseUrl ? '✓ ' : '　'}${e.label}`,
+			description: e.url,
+			detail: e.detail,
+			url: e.url,
+		}));
+		items.push({
+			label: '$(circle-slash) 跟随模型配置',
+			description: '清除已选节点，使用模型管理 UI 中的 Base URL',
+		});
+		const picked = await vscode.window.showQuickPick(items, {
+			title: 'S3AI 接口节点',
+			placeHolder: `当前：${baseUrl}`,
+		});
+		if (!picked) {
+			return;
+		}
+		if (picked.url) {
+			await this.context.globalState.update(PREF_BASE_URL, picked.url);
+		} else {
+			await this.context.globalState.update(PREF_BASE_URL, undefined);
+		}
+		this._modelsCache = undefined;
+		this._lastConfig = undefined;
+		this._onDidChange.fire();
+		void vscode.window.showInformationMessage(
+			`S3AI：接口节点已切换为 ${picked.url ?? '模型配置中的 Base URL'}`,
+		);
 	}
 
 	// ---------------- 命令实现 ----------------
@@ -154,6 +202,7 @@ export class S3AIProvider implements vscode.LanguageModelChatProvider, vscode.Di
 			[
 				{ id: 'set', label: '$(key) 设置 API Key', detail: '保存到 VS Code 安全存储' },
 				{ id: 'clear', label: '$(trash) 清除 API Key' },
+				{ id: 'endpoint', label: '$(globe) 切换接口节点', detail: '香港 / 全球 / 美国 / 阿里云内地等 CDN' },
 				{ id: 'refresh', label: '$(refresh) 刷新模型列表' },
 				{ id: 'settings', label: '$(settings-gear) 打开 S3AI 设置', detail: '模型白名单（s3ai.models）' },
 				{ id: 'docs', label: '$(book) 打开 S3AI 文档', detail: 'https://docs.furry.vg/' },
@@ -169,6 +218,9 @@ export class S3AIProvider implements vscode.LanguageModelChatProvider, vscode.Di
 				break;
 			case 'clear':
 				await this.clearApiKey();
+				break;
+			case 'endpoint':
+				await this.switchEndpoint();
 				break;
 			case 'refresh':
 				this.refreshModels();

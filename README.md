@@ -104,13 +104,29 @@ npm run compile
 | `S3AI: 管理 S3AI（模型与 Key）` | 打开快捷菜单（亦可通过状态栏 S3AI 触发） |
 | `S3AI: 设置 API Key` | 将 Key 保存至安全存储 |
 | `S3AI: 清除 API Key` | 删除已保存的 Key |
+| `S3AI: 切换接口节点` | 在多个 CDN 接口节点之间切换（默认跟随模型配置时由 Base URL 决定） |
 | `S3AI: 刷新模型列表` | 清除本地缓存并重新拉取模型 |
 | `S3AI: 打开 S3AI 文档` | 在浏览器打开官方文档 |
+
+## 接口节点
+
+默认使用官方下游推荐的全球 CDN。可在命令面板运行 **S3AI: 切换接口节点** 切换，或在模型管理 UI 中直接填写 Base URL：
+
+| 节点 | Base URL | 说明 |
+| --- | --- | --- |
+| 全球 CDN（默认，推荐） | `https://api.s3.ink/v1` | 下游推荐节点 |
+| 香港 CDN | `https://hk.s3.ink/v1` | — |
+| 美国 CDN | `https://us.s3.ink/v1` | — |
+| 阿里云北京 CDN | `https://cn.s3.ink/v1` | 限 200 并发 |
+| 阿里云内地 CDN | `https://gs.mfawa.top/v1` | WorkBuddy 可用 |
+| 主站 | `https://ai.furry.vg/v1` | 注意：主站被 WorkBuddy 拉黑，WorkBuddy 只能用上面的专用接口 |
+
+> 通过命令切换的节点优先于模型管理 UI 中的 Base URL；选择「跟随模型配置」可清除该偏好。
 
 ## 架构与工作原理
 
 扩展通过 `vscode.lm.registerLanguageModelChatProvider('s3ai', ...)` 注册为语言模型提供方，
-将 VS Code 的聊天请求转换为 OpenAI 兼容请求（默认 `https://ai.furry.vg/v1/chat/completions`，SSE 流式），
+将 VS Code 的聊天请求转换为 OpenAI 兼容请求（默认 `https://api.s3.ink/v1/chat/completions`，SSE 流式），
 并把 `tool_calls` 还原为 VS Code 原生工具调用事件，从而与 Chat / Copilot Chat 的 Agent 能力无缝协作。
 
 ```

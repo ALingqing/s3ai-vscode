@@ -1,8 +1,8 @@
 {
   "name": "s3ai-vscode",
   "displayName": "S3AI",
-  "description": "把 S3AI（ai.furry.vg）的模型接入 VS Code 聊天：模型选择、流式输出、工具调用（Agent 模式），API Key 安全保存。",
-  "version": "0.1.0",
+  "description": "把 S3AI（furry.vg）的模型接入 VS Code 聊天：模型选择、流式输出、工具调用（Agent 模式），API Key 安全保存。支持香港/全球/美国/阿里云等 CDN 节点。",
+  "version": "0.2.0",
   "publisher": "aqing",
   "icon": "media/icon.png",
   "license": "MIT",
@@ -54,8 +54,8 @@
             "baseUrl": {
               "type": "string",
               "title": "Base URL",
-              "description": "OpenAI 兼容接口地址。",
-              "default": "https://ai.furry.vg/v1"
+              "description": "OpenAI 兼容接口地址，可填 CDN 节点：https://api.s3.ink/v1（全球·推荐）、https://hk.s3.ink/v1（香港）、https://us.s3.ink/v1（美国）、https://cn.s3.ink/v1（阿里云北京，限 200 并发）、https://gs.mfawa.top/v1（阿里云内地）。也可用命令「S3AI: 切换接口节点」选择。",
+              "default": "https://api.s3.ink/v1"
             }
           }
         }
@@ -75,6 +75,11 @@
       {
         "command": "s3ai.clearApiKey",
         "title": "清除 API Key",
+        "category": "S3AI"
+      },
+      {
+        "command": "s3ai.switchEndpoint",
+        "title": "切换接口节点",
         "category": "S3AI"
       },
       {
